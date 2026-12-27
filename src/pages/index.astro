@@ -1,0 +1,71 @@
+---
+import '../styles/global.css';
+---
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>中身が動いている電卓</title>
+    <meta name="description" content="見た目はふつうの電卓。でもふたを開けると、AND や NAND、フリップフロップの一つひとつが本当に動いて計算しています。" />
+    <meta name="theme-color" content="#d9d2c5" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body data-view="calc">
+    <canvas id="stage" aria-label="3D の電卓。キーボードの数字キーと + - * / Enter でも操作できます"></canvas>
+    <p id="nogl" hidden>このページの表示には WebGL2 が必要です。ブラウザの設定を確認するか、別のブラウザで開いてください。</p>
+
+    <header>
+      <h1>中身が動いている電卓</h1>
+      <p><span id="n-gates"></span> 個の論理ゲートだけで計算しています</p>
+    </header>
+
+    <aside id="hand" aria-label="手元の電卓">
+      <div id="mini-lcd"></div>
+      <button id="hand-toggle" type="button" aria-expanded="false" aria-controls="mini-keys">キーを出す / しまう</button>
+      <div id="mini-keys"></div>
+      <p id="hand-note" hidden>スロー再生中です。チップが今の処理を終えるとキーを読みます。</p>
+    </aside>
+
+    <aside id="side" aria-label="回路の観察">
+      <section id="gate" hidden></section>
+      <section>
+        <h2>速さ <output id="speed-label"></output></h2>
+        <input id="speed" type="range" min="0" max="100" step="0.5" aria-label="シミュレーションの速さ" />
+        <div class="row">
+          <button id="pause" type="button">一時停止</button>
+          <button id="step-gate" type="button">ゲート 1 段</button>
+          <button id="step-clock" type="button">1 クロック</button>
+          <button id="full" type="button">実速</button>
+        </div>
+      </section>
+      <section>
+        <h2>見どころ</h2>
+        <div id="demos"></div>
+        <p id="demo-note" aria-live="polite">選ぶと、その瞬間まで早送りしてからスローになります。</p>
+      </section>
+      <section>
+        <h2>いま実行中の命令 <span id="clk">CLK</span></h2>
+        <p class="ins"><span id="pc">000</span><code id="ins"></code></p>
+        <p id="ins-note"></p>
+        <h2>レジスタの中身</h2>
+        <div id="regs"></div>
+        <p class="legend">左から 符号、小数点位置(2 桁)、数(10 桁)。「?」は電源を入れたときのでたらめな値で、使う前に上書きされます。</p>
+        <div id="flags"></div>
+      </section>
+      <section>
+        <h2>回路を見に行く</h2>
+        <p class="legend">基板のゲートを押すと、つながっている線をたどれます。<span class="k1">橙 = 1</span>、<span class="k0">青 = 0</span></p>
+        <div id="blocks"></div>
+      </section>
+    </aside>
+
+    <nav id="views" aria-label="見かた">
+      <button type="button" data-v="calc" aria-pressed="true">電卓</button>
+      <button type="button" data-v="xray" aria-pressed="false">透かす</button>
+      <button type="button" data-v="explode" aria-pressed="false">分解</button>
+      <button type="button" data-v="board" aria-pressed="false">回路</button>
+    </nav>
+    <script>import '../app.ts';</script>
+  </body>
+</html>
