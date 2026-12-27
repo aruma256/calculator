@@ -7,62 +7,60 @@ import '../styles/global.css';
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>中身が動いている電卓</title>
-    <meta name="description" content="見た目はふつうの電卓。でもふたを開けると、AND や NAND、フリップフロップの一つひとつが本当に動いて計算しています。" />
+    <meta name="description" content="論理ゲートとフリップフロップの動きをシミュレーションして計算する 3D の電卓です。" />
     <meta name="theme-color" content="#d9d2c5" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   </head>
   <body data-view="calc">
-    <canvas id="stage" aria-label="3D の電卓。キーボードの数字キーと + - * / Enter でも操作できます"></canvas>
-    <p id="nogl" hidden>このページの表示には WebGL2 が必要です。ブラウザの設定を確認するか、別のブラウザで開いてください。</p>
+    <canvas id="stage" aria-label="3D の電卓"></canvas>
+    <p id="nogl" hidden>この電卓の表示には WebGL2 が必要です。別のブラウザで開いてください。</p>
 
-    <header>
-      <h1>中身が動いている電卓</h1>
-      <p><span id="n-gates"></span> 個の論理ゲートだけで計算しています</p>
-    </header>
+    <h1>中身が動いている電卓</h1>
 
-    <aside id="hand" aria-label="手元の電卓">
+    <aside id="hand" aria-label="電卓のキー">
       <div id="mini-lcd"></div>
-      <button id="hand-toggle" type="button" aria-expanded="false" aria-controls="mini-keys">キーを出す / しまう</button>
+      <button id="hand-toggle" type="button" aria-expanded="false" aria-controls="mini-keys">キーを開く</button>
       <div id="mini-keys"></div>
-      <p id="hand-note" hidden>スロー再生中です。チップが今の処理を終えるとキーを読みます。</p>
     </aside>
 
-    <aside id="side" aria-label="回路の観察">
-      <section id="gate" hidden></section>
+    <p id="caption" aria-live="polite" hidden></p>
+
+    <aside id="side" aria-label="回路の操作">
       <section>
-        <h2>速さ <output id="speed-label"></output></h2>
-        <input id="speed" type="range" min="0" max="100" step="0.5" aria-label="シミュレーションの速さ" />
-        <div class="row">
+        <div class="head"><h2><label for="speed">速さ</label></h2><output id="speed-label" for="speed"></output></div>
+        <input id="speed" type="range" min="0" max="100" step="0.5" />
+        <div class="grid">
           <button id="pause" type="button">一時停止</button>
-          <button id="step-gate" type="button">ゲート 1 段</button>
-          <button id="step-clock" type="button">1 クロック</button>
-          <button id="full" type="button">実速</button>
+          <button id="full" type="button">実速に戻す</button>
+          <button id="step-gate" type="button" title="信号がゲート 1 個を通るぶんだけ進めます">ゲート 1 個進める</button>
+          <button id="step-clock" type="button" title="1 桁の処理が終わるまで進めます">1 桁進める</button>
         </div>
       </section>
-      <section>
-        <h2>見どころ</h2>
-        <div id="demos"></div>
-        <p id="demo-note" aria-live="polite">選ぶと、その瞬間まで早送りしてからスローになります。</p>
-      </section>
-      <section>
-        <h2>いま実行中の命令 <span id="clk">CLK</span></h2>
-        <p class="ins"><span id="pc">000</span><code id="ins"></code></p>
-        <p id="ins-note"></p>
-        <h2>レジスタの中身</h2>
-        <div id="regs"></div>
-        <p class="legend">左から 符号、小数点位置(2 桁)、数(10 桁)。「?」は電源を入れたときのでたらめな値で、使う前に上書きされます。</p>
-        <div id="flags"></div>
-      </section>
-      <section>
-        <h2>回路を見に行く</h2>
-        <p class="legend">基板のゲートを押すと、つながっている線をたどれます。<span class="k1">橙 = 1</span>、<span class="k0">青 = 0</span></p>
-        <div id="blocks"></div>
-      </section>
+      <section id="gate" hidden></section>
+      <div id="overview">
+        <section>
+          <h2>スローで見る</h2>
+          <div id="demos"></div>
+        </section>
+        <section>
+          <h2>実行中の命令</h2>
+          <p id="ins-note"></p>
+          <code id="ins"></code>
+        </section>
+        <section>
+          <h2>レジスタ</h2>
+          <div id="regs"></div>
+        </section>
+        <section id="places">
+          <h2>回路の場所</h2>
+          <div id="blocks" class="grid"></div>
+        </section>
+      </div>
     </aside>
 
-    <nav id="views" aria-label="見かた">
+    <nav id="views" aria-label="表示の切り替え">
       <button type="button" data-v="calc" aria-pressed="true">電卓</button>
-      <button type="button" data-v="xray" aria-pressed="false">透かす</button>
+      <button type="button" data-v="xray" aria-pressed="false">透視</button>
       <button type="button" data-v="explode" aria-pressed="false">分解</button>
       <button type="button" data-v="board" aria-pressed="false">回路</button>
     </nav>

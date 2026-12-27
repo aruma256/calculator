@@ -256,12 +256,12 @@ al4:
   JC al5
   CMP T.S,W.S
   JC al5
-  ADD W.M,T.M ; 仮数を足す
+  ADD W.M,T.M ; 数を足す
   JMP norm
 al5:
   CMP W.M,T.M ; どちらが大きい?
   JC al6
-  SUB W.M,T.M ; 仮数を引く
+  SUB W.M,T.M ; 数を引く
   JMP norm
 al6:
   SUB T.M,W.M

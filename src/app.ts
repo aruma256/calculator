@@ -4,7 +4,7 @@ import { World, type View } from './scene/world.ts';
 import { buildChip } from './sim/chip.ts';
 import { layout } from './sim/layout.ts';
 import { HALF_PERIOD, Machine, REAL_HZ } from './sim/machine.ts';
-import { FLAGS, KEYS, REGS } from './sim/microcode.ts';
+import { KEYS, REGS } from './sim/microcode.ts';
 import type { GateType } from './sim/netlist.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
@@ -23,13 +23,13 @@ try {
 }
 const kb = new Lcd(chip); // 手元パネル用の LCD
 $('#mini-lcd').append(kb.canvas);
-$('#n-gates').textContent = chip.gates.filter((g) => !['INPUT', 'SW', 'BAR'].includes(g.type)).length.toLocaleString();
 
 // ---- キー -----------------------------------------------------------------
 const keyDown = (key: string) => {
   if (machine.held.has(key) || machine.queue.length > 24) return;
   machine.held.add(key);
   machine.press(key);
+  caption('');
   if (paused) setPaused(false);
 };
 const keyUp = (key: string) => { machine.held.delete(key); };
@@ -69,13 +69,13 @@ const isSlow = () => rate < 20000;
 const setRate = (r: number) => {
   rate = Math.min(MAX_RATE, Math.max(MIN_RATE, r));
   slider.value = String((Math.log(rate / MIN_RATE) / Math.log(MAX_RATE / MIN_RATE)) * 100);
-  $('#speed-label').textContent = rate >= MAX_RATE * 0.99 ? `実速(${REAL_HZ / 1000} kHz)`
-    : rate < 1500 ? `1 秒にゲート ${Math.round(rate)} 段ぶん` : `実速の 1/${Math.round(MAX_RATE / rate).toLocaleString()}`;
+  $('#speed-label').textContent = rate >= MAX_RATE * 0.99 ? '実速'
+    : `${Math.round(MAX_RATE / rate).toLocaleString()} 分の 1`;
+  $<HTMLButtonElement>('#full').disabled = rate >= MAX_RATE * 0.99;
 };
 const setPaused = (p: boolean) => {
   paused = p;
   $('#pause').textContent = p ? '再開' : '一時停止';
-  $('#pause').setAttribute('aria-pressed', String(p));
 };
 slider.addEventListener('input', () => { setRate(MIN_RATE * (MAX_RATE / MIN_RATE) ** (+slider.value / 100)); });
 $('#pause').addEventListener('click', () => setPaused(!paused));
@@ -89,15 +89,29 @@ const insets = () => {
   const inside = document.body.dataset.view !== 'calc';
   world.inset = narrow
     ? { left: 0, right: 0, top: inside ? 134 : 60, bottom: inside ? Math.round(innerHeight * 0.4) + 84 : 80 }
-    : { left: inside ? 270 : 0, right: inside ? 350 : 0, top: 30, bottom: 80 };
+    : { left: inside ? 270 : 0, right: inside ? 350 : 0, top: 30, bottom: inside ? 128 : 80 };
   world.resize();
+};
+/** 見ている場所を URL に残す(例: #board/ALU) */
+const setHash = (v: View, block = '') => {
+  const h = v === 'calc' ? '' : `#${v}${block && `/${block}`}`;
+  if (location.hash !== h) history.replaceState(null, '', h || location.pathname + location.search);
+};
+const caption = (text: string) => {
+  $('#caption').hidden = !text;
+  $('#caption').textContent = text;
 };
 const markView = (v: View) => {
   document.body.dataset.view = v;
   document.querySelectorAll<HTMLElement>('#views button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
   insets();
 };
-const setView = (v: View) => { markView(v); world.setView(v); };
+const setView = (v: View) => {
+  markView(v);
+  world.setView(v);
+  setHash(v);
+  caption(v === 'board' ? 'ゲートを押すと、つながっている線をたどれます。' : '');
+};
 document.querySelectorAll<HTMLElement>('#views button').forEach((b) => b.addEventListener('click', () => { select(null); setView(b.dataset.v as View); }));
 let lastWidth = innerWidth;
 addEventListener('resize', () => {
@@ -109,40 +123,43 @@ addEventListener('resize', () => {
 $('#hand-toggle').addEventListener('click', () => {
   const open = $('#hand').classList.toggle('open');
   $('#hand-toggle').setAttribute('aria-expanded', String(open));
+  $('#hand-toggle').textContent = open ? 'キーを閉じる' : 'キーを開く';
 });
 const focusBlock = (name: string) => {
   const b = L.blocks.find((x) => x.name === name)!;
   markView('board');
   world.focus(b.x0, b.x1, b.z0, b.z1);
+  setHash('board', name);
+  caption(BLOCKS[name].text);
 };
 
 // ---- ブロック一覧 -----------------------------------------------------------
 for (const b of L.blocks) {
-  const { title, text } = BLOCKS[b.name];
-  const d = el('button', 'block') as HTMLButtonElement;
+  const d = el('button', '', BLOCKS[b.name].title) as HTMLButtonElement;
   d.type = 'button';
-  d.append(el('strong', '', title), el('span', '', text));
   d.addEventListener('click', () => { select(null); focusBlock(b.name); });
   $('#blocks').append(d);
 }
 
 // ---- ゲートの詳細 -----------------------------------------------------------
 const RULE: Record<GateType, string> = {
-  INPUT: 'チップの外から来る信号です。', BUF: '入力をそのまま力強く送り出します。', NOT: '入力を反転します。',
+  INPUT: '回路の外から来る信号です。', BUF: '入力をそのまま出力します。', NOT: '入力を反転します。',
   AND: '入力が全部 1 のときだけ 1 になります。', NAND: '入力が全部 1 のときだけ 0 になります。',
   OR: '入力のどれかが 1 なら 1 になります。', NOR: '入力が全部 0 のときだけ 1 になります。',
   XOR: '2 つの入力が違うときだけ 1 になります。', SW: 'キーが押されている間だけ、列の線と行の線をつなぎます。',
-  BAR: '何本もの線が 1 本に合流する配線(ワイヤード OR)です。',
+  BAR: 'つながっている線のどれかが 1 なら 1 になります。',
 };
-let selected: number | null = null;
+const LIST_CAP = 6;
 let live: { node: HTMLElement; net: number }[] = [];
 const select = (g: number | null, move = false) => {
-  selected = g;
   live = [];
   const box = $('#gate');
   box.hidden = g === null;
+  $('#overview').hidden = g !== null;
   world.select(g, g === null ? [] : chip.gates[g].inputs);
   if (g === null) return;
+  caption('');
+  $('#side').scrollTop = 0;
   const gate = chip.gates[g];
   const link = (net: number) => {
     const b = el('button', 'net') as HTMLButtonElement;
@@ -155,20 +172,26 @@ const select = (g: number | null, move = false) => {
   };
   const list = (title: string, cls: string, nets: number[]) => {
     const s = el('div', `nets ${cls}`);
-    s.append(el('h3', '', title), ...nets.slice(0, 12).map(link));
-    if (nets.length > 12) s.append(el('p', 'more', `ほか ${nets.length - 12} か所`));
+    s.append(el('h3', '', title), ...nets.slice(0, LIST_CAP).map(link));
+    if (nets.length > LIST_CAP) {
+      const more = el('button', '', `${nets.length} 個すべて表示`) as HTMLButtonElement;
+      more.type = 'button';
+      more.addEventListener('click', () => more.replaceWith(...nets.slice(LIST_CAP).map(link)));
+      s.append(more);
+    }
     return s;
   };
-  const out = el('b', 'bit big');
+  const out = el('b', 'bit');
   live.push({ node: out, net: g });
-  const head = el('div', 'gate-head');
-  const close = el('button', 'close', '閉じる') as HTMLButtonElement;
+  const head = el('div', 'head');
+  const close = el('button', '', '閉じる') as HTMLButtonElement;
+  close.type = 'button';
   close.addEventListener('click', () => select(null));
   head.append(out, el('strong', '', { SW: 'キー接点', BAR: '合流線', INPUT: '入力端子' }[gate.type as string] ?? gate.type), close);
   const fan = [...machine.sim.fanout(g)];
-  box.replaceChildren(head, el('p', 'gate-name', gate.name), el('p', '', RULE[gate.type]));
+  box.replaceChildren(head, el('p', '', gate.name), el('p', '', RULE[gate.type]));
   if (gate.inputs.length) box.append(list('入力', 'in', gate.inputs));
-  if (fan.length) box.append(list('出力の行き先', 'out', fan));
+  if (fan.length) box.append(list('出力先', 'out', fan));
   if (move && !L.gates[g].layer && gate.type !== 'BAR') {
     const p = L.gates[g];
     markView('board');
@@ -184,11 +207,12 @@ const zoomReg = (r: string) => () => {
   const b = L.blocks.find((x) => x.name === `REG_${r}`)!;
   markView('board');
   world.focus(b.x0 - 0.5, b.x0 + 24, b.z0, b.z1);
+  setHash('board', b.name);
 };
 const DEMOS: Demo[] = [
-  { title: '7 + 5 を足す瞬間', note: '加算器の中を桁上げが伝わり、10 進補正が 12 を「2 と桁上げ 1」に直します。', keys: 'AC 7 + 5 =', at: wordAt('al4', 'ADD W.M,T.M'), rate: 14, look: () => focusBlock('ALU') },
-  { title: '数字を記憶する瞬間', note: '「5」が X レジスタの右端の桁(左上の NAND の組)に書き込まれます。クロックが上がった直後に注目。', keys: 'AC 5', at: wordAt('dg1', 'ADD X.L,T.L'), rate: 10, look: zoomReg('X') },
-  { title: '割り算は引き算の連打', note: '84 ÷ 4。引けるだけ引いて、引けた回数を商として数えます。右のレジスタ T(余り)と W(商)を見てください。', keys: 'AC 84 ÷ 4 =', at: wordAt('dv2', 'CMP T.M,Y.M'), rate: 12000, look: () => { markView('board'); world.setView('board'); } },
+  { title: '7 + 5', note: '加算器が 7 と 5 を足し、答えの 2 と、次の桁への繰り上がり 1 に分けます。', keys: 'AC 7 + 5 =', at: wordAt('al4', 'ADD W.M,T.M'), rate: 14, look: () => focusBlock('ALU') },
+  { title: '5 を記憶', note: 'レジスタ X の左端にある NAND の組が 5 を記憶します。', keys: 'AC 5', at: wordAt('dg1', 'ADD X.L,T.L'), rate: 10, look: zoomReg('X') },
+  { title: '84 ÷ 4', note: 'レジスタ T から 4 を繰り返し引き、引けた回数をレジスタ W に数えます。', keys: 'AC 84 ÷ 4 =', at: wordAt('dv2', 'CMP T.M,Y.M'), rate: 12000, look: () => setView('board') },
 ];
 const startDemo = (d: Demo) => {
   select(null);
@@ -198,8 +222,8 @@ const startDemo = (d: Demo) => {
   setRate(MAX_RATE);
   machine.breakAt = null;
   const keys = d.keys.split(' ').flatMap((t) => (/^\d+$/.test(t) ? [...t] : [t]));
-  $('#demo-note').textContent = d.note;
   d.look();
+  caption(d.note);
   keys.forEach((k) => machine.press(k));
   machine.breakAt = d.at;
   machine.onBreak = () => setRate(d.rate);
@@ -212,16 +236,17 @@ DEMOS.forEach((d) => {
 });
 
 // ---- 観測パネル -------------------------------------------------------------
+const REG_JA: Record<string, string> = { X: '表示', Y: '相手の数', W: '計算用', T: '計算用', M: 'メモリー' };
+/** 1 行 = 符号 + 10 桁。小数点は桁の右に付ける */
 const regCells = [...REGS].map((r) => {
   const row = el('div', 'reg');
-  row.append(el('b', '', r));
-  const cells = Array.from({ length: 13 }, (_, i) => el('i', i < 3 ? 'aux' : ''));
-  row.append(...cells);
+  const sign = el('i');
+  const cells = Array.from({ length: 10 }, () => el('i'));
+  row.append(el('b', '', r), el('span', '', REG_JA[r]), sign, ...cells);
   $('#regs').append(row);
-  return { r, cells };
+  return { r, sign, cells };
 });
-const FLAG_JA: Record<string, string> = { NEW: '次は新しい数', DOT: '小数点', PND: '演算待ち', OPJ: '演算キー直後', OP0: '演算 bit0', OP1: '演算 bit1', ERR: 'エラー', MEM: 'メモリー' };
-const flagEls = FLAGS.map((f) => { const e = el('span', '', FLAG_JA[f]); $('#flags').append(e); return { f, e }; });
+const FLAG_JA: Record<string, string> = { NEW: '次は新しい数', DOT: '小数点', PND: '演算待ち', OPJ: '演算キーの直後', OP0: '演算の種類', OP1: '演算の種類', ERR: 'エラー', MEM: 'メモリー' };
 const set = (e: HTMLElement, t: string) => { if (e.textContent !== t) e.textContent = t; };
 const EXPLAIN: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^TF (\w+)/, (m) => `フラグ「${FLAG_JA[m[1]]}」を調べる`], [/^SF (\w+)/, (m) => `フラグ「${FLAG_JA[m[1]]}」を立てる`],
@@ -234,41 +259,46 @@ const EXPLAIN: [RegExp, (m: RegExpMatchArray) => string][] = [
 const updatePanel = () => {
   const w = machine.instruction;
   if (w) {
-    set($('#pc'), String(w.addr).padStart(3, '0'));
     set($('#ins'), w.text);
     let c = w.comment;
     if (!c) for (const [re, f] of EXPLAIN) { const m = w.text.match(re); if (m) { c = f(m); break; } }
     set($('#ins-note'), c);
   }
   const d = machine.chip.probe.digit.findIndex((n) => machine.sim.val[n]);
-  for (const { r, cells } of regCells) {
-    machine.regDigits(r).forEach((v, i) => {
-      const c = cells[12 - i];
-      set(c, v < 10 ? String(v) : '?');
+  for (const { r, sign, cells } of regCells) {
+    const v = machine.regDigits(r);
+    const point = v[11] === 0 ? v[10] : -1;
+    set(sign, v[12] === 1 ? '−' : '');
+    cells.forEach((c, k) => {
+      const i = 9 - k;
+      set(c, v[i] < 10 ? String(v[i]) : ''); // 電源投入直後の、数字でない値は空欄
+      c.classList.toggle('point', i === point);
       c.classList.toggle('now', isSlow() && i === d);
     });
   }
-  for (const { f, e } of flagEls) e.classList.toggle('on', machine.sim.val[chip.probe.flags[f]] === 1);
-  $('#hand-note').hidden = !(isSlow() && machine.waiting);
-  $('#clk').classList.toggle('on', machine.sim.val[chip.clk] === 1);
   for (const { node, net } of live) { const v = machine.sim.val[net]; set(node, String(v)); node.classList.toggle('on', v === 1); }
 };
 
 // ---- メインループ ------------------------------------------------------------
 setRate(MAX_RATE);
-markView('calc');
-world.setView('calc');
-const initial = location.hash.slice(1);
-if (['xray', 'explode', 'board'].includes(initial)) setView(initial as View);
+const openHash = () => {
+  const [v, block] = location.hash.slice(1).split('/');
+  if (v === 'board' && L.blocks.some((b) => b.name === block)) focusBlock(block);
+  else setView((['xray', 'explode', 'board'].includes(v) ? v : 'calc') as View);
+};
+addEventListener('hashchange', openHash);
+openHash();
 let last = performance.now(), carry = 0, frames = 0;
 const loop = (now: number) => {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   if (!paused) {
-    carry += rate * dt;
+    // スロー中でも、前の処理が残っていてキーを読めないあいだは早送りする
+    const wait = machine.waiting;
+    carry += (wait ? MAX_RATE : rate) * dt;
     const t = Math.floor(carry);
     carry -= t;
-    if (t) machine.advance(t, performance.now() + 9, isSlow());
+    if (t) machine.advance(t, performance.now() + 9, isSlow() && !wait);
   }
   world.frame(machine, dt, isSlow());
   if (document.body.dataset.view !== 'calc') {

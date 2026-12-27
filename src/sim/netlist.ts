@@ -94,12 +94,12 @@ export class Builder {
     const base = this.gates.length;
     const [n1, n2, n3, n4, q, qn] = [0, 1, 2, 3, 4, 5].map((i) => base + i);
     const r = resetN === undefined ? [] : [resetN];
-    this.gate('NAND', [n4, n2], `${name} · FF 1/6 (入力ラッチ)`);
-    this.gate('NAND', [n1, clk, ...r], `${name} · FF 2/6 (セット)`);
-    this.gate('NAND', [n2, clk, n4], `${name} · FF 3/6 (リセット)`);
-    this.gate('NAND', [n3, d, ...r], `${name} · FF 4/6 (D 入力)`);
-    this.gate('NAND', [n2, qn], `${name} · FF 5/6 (Q 出力)`);
-    this.gate('NAND', [n3, q, ...r], `${name} · FF 6/6 (Q̄ 出力)`);
+    this.gate('NAND', [n4, n2], `${name} フリップフロップ(入力ラッチ)`);
+    this.gate('NAND', [n1, clk, ...r], `${name} フリップフロップ(セット)`);
+    this.gate('NAND', [n2, clk, n4], `${name} フリップフロップ(リセット)`);
+    this.gate('NAND', [n3, d, ...r], `${name} フリップフロップ(D 入力)`);
+    this.gate('NAND', [n2, qn], `${name} フリップフロップ(Q 出力)`);
+    this.gate('NAND', [n3, q, ...r], `${name} フリップフロップ(Q̄ 出力)`);
     return { q, qn };
   }
 

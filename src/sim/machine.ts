@@ -52,7 +52,7 @@ export class Machine {
   get booted() { return this.cycles > 40; }
   get busy() { return this.queue.length > 0 || this.finger !== null || !this.idle; }
 
-  /** 押したいキーがあるのに、チップがまだ読みに来ていない */
+  /** 押したいキーがあるのに、チップがまだ前の処理をしている */
   get waiting() { return this.queue.length > 0; }
 
   press(key: string) { this.queue.push(key); }

@@ -122,7 +122,6 @@ export function buildBody(L: Layout, lcdCanvas: HTMLCanvasElement): Body {
     map: canvasTexture(700, 160, (c) => {
       c.fillStyle = '#3a4046';
       c.font = '800 66px system-ui, sans-serif'; c.fillText('GATE-8', 4, 74);
-      c.font = '500 30px system-ui, sans-serif'; c.fillText('8 DIGITS   TWO WAY POWER', 6, 126);
     }),
   });
   frontMats.push(label);
