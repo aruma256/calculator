@@ -116,7 +116,7 @@ export class World {
       return [new THREE.Vector3(-0.52, 0.5, 0.72).normalize().multiplyScalar(r).add(new THREE.Vector3(0, 40, 0)), new THREE.Vector3(0, 40, 0)];
     }
     if (v === 'board') return [new THREE.Vector3(0, this.fit(WIDTH + 6, D + 10), 1), new THREE.Vector3(0, 0, 0)];
-    const r = this.fit(WIDTH + 34, D + 26);
+    const r = this.fit(WIDTH + 64, D + 26);
     const dir = v === 'calc' ? new THREE.Vector3(0.07, 1, 0.42) : new THREE.Vector3(-0.2, 1, 0.5);
     return [dir.normalize().multiplyScalar(r), new THREE.Vector3(0, 4, 0)];
   }
