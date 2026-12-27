@@ -99,8 +99,9 @@ export class Machine {
   /**
    * ゲート遅延 ticks 個ぶん進める。deadline(ms) を過ぎたら中断。
    * skipQuiet: 何も変化していない待ち時間を数えない(スロー再生用)
+   * untilRead: 待っていたキーを全部押し終えたら、そこで止まる(早送り用)
    */
-  advance(ticks: number, deadline = Infinity, skipQuiet = false) {
+  advance(ticks: number, deadline = Infinity, skipQuiet = false, untilRead = false) {
     let end = this.sim.time + ticks;
     let k = 0;
     while (this.sim.time < end) {
@@ -111,6 +112,7 @@ export class Machine {
           this.onBreak?.();
           return true;
         }
+        if (untilRead && !this.waiting) return true;
         if ((++k & 15) === 0 && performance.now() > deadline) return false;
       }
       if (this.sim.quiet) {

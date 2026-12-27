@@ -196,6 +196,7 @@ const select = (g: number | null, move = false) => {
     const p = L.gates[g];
     markView('board');
     world.focus(p.x - 9, p.x + 10, p.z - 6, p.z + 7);
+    setHash('board');
   }
 };
 world.onPick = (g) => select(g);
@@ -282,6 +283,7 @@ const updatePanel = () => {
 // ---- メインループ ------------------------------------------------------------
 setRate(MAX_RATE);
 const openHash = () => {
+  select(null);
   const [v, block] = location.hash.slice(1).split('/');
   if (v === 'board' && L.blocks.some((b) => b.name === block)) focusBlock(block);
   else setView((['xray', 'explode', 'board'].includes(v) ? v : 'calc') as View);
@@ -292,15 +294,15 @@ let last = performance.now(), carry = 0, frames = 0;
 const loop = (now: number) => {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
+  // スロー中でも、前の処理が残っていてキーを読めないあいだは早送りする
+  const wait = !paused && isSlow() && machine.waiting;
   if (!paused) {
-    // スロー中でも、前の処理が残っていてキーを読めないあいだは早送りする
-    const wait = machine.waiting;
     carry += (wait ? MAX_RATE : rate) * dt;
     const t = Math.floor(carry);
     carry -= t;
-    if (t) machine.advance(t, performance.now() + 9, isSlow() && !wait);
+    if (t) machine.advance(t, performance.now() + 9, isSlow() && !wait, wait);
   }
-  world.frame(machine, dt, isSlow());
+  world.frame(machine, dt, isSlow() && !wait);
   if (document.body.dataset.view !== 'calc') {
     kb.update(machine.sim.val, dt);
     if (frames++ % 3 === 0) updatePanel();
